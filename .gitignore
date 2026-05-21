@@ -1,0 +1,34 @@
+# --- Secrets / runtime state — NEVER commit these ---
+.env
+.env.local
+.env.*.local
+data/
+*.log
+
+# --- Firebird databases (contain employee PII) ---
+db/
+*.fdb
+*.FDB
+*.fbk
+*.FBK
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.Python
+
+# --- Editors / OS ---
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# --- Misc ---
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

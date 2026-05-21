@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TimeGuardian — {{ site_display }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-page">
+
+<header class="topbar">
+  <div class="topbar-left">
+    <h1>{{ site_display }}</h1>
+    <span class="conn-info" title="Firebird host">{{ fb_host }}{% if fb_port %}:{{ fb_port }}{% endif %}</span>
+    {% if is_remote_view %}
+    <span class="pill pill-warn">viewing from HQ</span>
+    {% endif %}
+  </div>
+  <div class="topbar-right">
+    {% if is_hq %}
+      {% if is_remote_view %}
+      <a href="/hq" class="btn btn-ghost">← All sites</a>
+      {% else %}
+      <a href="/hq" class="btn btn-ghost">HQ portal</a>
+      {% endif %}
+    {% endif %}
+    <span class="user-chip">Signed in as <b>{{ user }}</b></span>
+    <form method="post" action="/logout" class="inline">
+      <button type="submit" class="btn btn-ghost">Sign out</button>
+    </form>
+  </div>
+</header>
+
+<section class="status-bar">
+  <div class="status-item">
+    <span class="status-label">Data as of</span>
+    <span id="lastPoll">
+      {% if snap.last_poll_at %}{{ snap.last_poll_at }}{% else %}never{% endif %}
+    </span>
+  </div>
+  <div class="status-item">
+    <span class="status-label">Connection</span>
+    <span id="connStatus" class="pill {% if snap.last_poll_ok %}pill-ok{% else %}pill-bad{% endif %}">
+      {% if snap.last_poll_ok %}healthy{% else %}error{% endif %}
+    </span>
+  </div>
+  <div class="status-item">
+    <span class="status-label">Last punch in DB</span>
+    <span id="lastPunch">
+      {% if snap.last_punch_at %}{{ snap.last_punch_at }}{% else %}none yet{% endif %}
+    </span>
+  </div>
+  <button id="refreshBtn" class="btn btn-primary">Refresh now</button>
+</section>
+
+{% if snap.last_error %}
+<div class="alert alert-error">
+  <b>Last poll failed:</b> <code>{{ snap.last_error }}</code>
+</div>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Currently clocked in
+      <span class="count">{{ currently_in|length }}</span>
+    </h2>
+  </div>
+  {% if currently_in %}
+  <table class="data-table">
+    <thead>
+      <tr><th>Employee</th><th>Badge</th><th>In</th><th>Elapsed</th></tr>
+    </thead>
+    <tbody>
+      {% for s in currently_in %}
+      <tr class="row-open">
+        <td>{{ s.lname }}, {{ s.fname }}</td>
+        <td>{{ s.badge }}</td>
+        <td>{{ s.in_time }}</td>
+        <td class="elapsed" data-in="{{ s.in_ts }}">—</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No one is currently clocked in.</p>
+  {% endif %}
+</section>
+
+{% if missed %}
+<section class="panel">
+  <div class="panel-header">
+    <h2>Missed punches — yesterday
+      <span class="count count-warn">{{ missed|length }}</span>
+    </h2>
+    <p class="panel-hint">These shifts have an unmatched IN or OUT from the previous day.</p>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr><th>Employee</th><th>Badge</th><th>In</th><th>Out</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for s in missed %}
+      <tr class="row-missed">
+        <td>{{ s.lname }}, {{ s.fname }}</td>
+        <td>{{ s.badge }}</td>
+        <td>{{ s.in_time }}</td>
+        <td>{{ s.out_time }}</td>
+        <td><span class="pill pill-bad">{{ s.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Punches</h2>
+  </div>
+
+  <form id="filterForm" class="filter-bar">
+    <label>Start
+      <input type="date" name="start" value="{{ today.isoformat() }}">
+    </label>
+    <label>End
+      <input type="date" name="end" value="{{ today.isoformat() }}">
+    </label>
+    <label>Employee
+      <select name="emp_id">
+        <option value="">All employees</option>
+        {% for e in employees %}
+        <option value="{{ e.emp_id }}">{{ e.lname }}, {{ e.fname }}{% if e.badge %} (#{{ e.badge }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn">Apply</button>
+    <a id="exportLink" class="btn btn-secondary" href="{{ api_base }}/export.csv?start={{ today.isoformat() }}&end={{ today.isoformat() }}">Export CSV</a>
+  </form>
+
+  <table class="data-table" id="shiftsTable">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Employee</th>
+        <th>Badge</th>
+        <th>In</th>
+        <th>Out</th>
+        <th>Hours</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if todays_shifts %}
+        {% for s in todays_shifts %}
+        <tr class="row-{{ s.status }}">
+          <td>{{ s.date }}</td>
+          <td>{{ s.lname }}, {{ s.fname }}</td>
+          <td>{{ s.badge }}</td>
+          <td>{{ s.in_time }}</td>
+          <td>{{ s.out_time }}</td>
+          <td>{% if s.hours is not none %}{{ "%.2f"|format(s.hours) }}{% else %}—{% endif %}</td>
+          <td>
+            {% if s.status == "complete" %}<span class="pill pill-ok">complete</span>
+            {% elif s.status == "open" %}<span class="pill pill-warn">open</span>
+            {% else %}<span class="pill pill-bad">{{ s.status }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="7" class="empty">No punches yet today.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Hours this week</h2>
+    <p class="panel-hint">{{ week_start.isoformat() }} through {{ today.isoformat() }}. Open shifts are excluded from totals.</p>
+  </div>
+  {% if weekly %}
+  <table class="data-table">
+    <thead>
+      <tr><th>Employee</th><th>Badge</th><th>Shifts</th><th>Hours</th></tr>
+    </thead>
+    <tbody>
+      {% for r in weekly %}
+      <tr>
+        <td>{{ r.lname }}, {{ r.fname }}</td>
+        <td>{{ r.badge }}</td>
+        <td>{{ r.shifts }}</td>
+        <td>{{ "%.2f"|format(r.hours) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No completed shifts this week yet.</p>
+  {% endif %}
+</section>
+
+<footer class="page-footer">
+  <small>{{ site_display }} ({{ site_name }}). Last refreshed: <span id="footerLastPoll">{{ snap.last_poll_at or "never" }}</span>.</small>
+</footer>
+
+<script>
+(function () {
+  var API_BASE = {{ api_base|tojson }};
+
+  function fmt(n) { return String(n).padStart(2, "0"); }
+
+  function updateElapsed() {
+    document.querySelectorAll("td.elapsed").forEach(function (td) {
+      var inStr = td.dataset.in;
+      if (!inStr) return;
+      var iso = inStr.replace(" ", "T");
+      var t = new Date(iso);
+      if (isNaN(t)) return;
+      var ms = Date.now() - t.getTime();
+      if (ms < 0) ms = 0;
+      var s = Math.floor(ms / 1000);
+      var h = Math.floor(s / 3600); s -= h * 3600;
+      var m = Math.floor(s / 60);   s -= m * 60;
+      td.textContent = fmt(h) + ":" + fmt(m) + ":" + fmt(s);
+    });
+  }
+  updateElapsed();
+  setInterval(updateElapsed, 1000);
+
+  var form = document.getElementById("filterForm");
+  var exportLink = document.getElementById("exportLink");
+
+  function updateExportLink() {
+    var fd = new FormData(form);
+    var p = new URLSearchParams();
+    ["start", "end", "emp_id"].forEach(function (k) {
+      var v = fd.get(k);
+      if (v) p.append(k, v);
+    });
+    exportLink.href = API_BASE + "/export.csv?" + p.toString();
+  }
+  form.addEventListener("change", updateExportLink);
+  updateExportLink();
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var fd = new FormData(form);
+    var p = new URLSearchParams();
+    ["start", "end", "emp_id"].forEach(function (k) {
+      var v = fd.get(k);
+      if (v) p.append(k, v);
+    });
+    fetch(API_BASE + "/api/punches?" + p.toString(), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var tbody = document.querySelector("#shiftsTable tbody");
+        tbody.innerHTML = "";
+        if (!data.shifts || !data.shifts.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty">No punches in this range.</td></tr>';
+          return;
+        }
+        data.shifts.forEach(function (s) {
+          var tr = document.createElement("tr");
+          tr.className = "row-" + s.status;
+          var pill = s.status === "complete"
+            ? '<span class="pill pill-ok">complete</span>'
+            : s.status === "open"
+              ? '<span class="pill pill-warn">open</span>'
+              : '<span class="pill pill-bad">' + s.status + '</span>';
+          var hours = (s.hours == null) ? "—" : Number(s.hours).toFixed(2);
+          tr.innerHTML =
+            "<td>" + s.date + "</td>" +
+            "<td>" + (s.lname || "") + ", " + (s.fname || "") + "</td>" +
+            "<td>" + (s.badge || "") + "</td>" +
+            "<td>" + s.in_time + "</td>" +
+            "<td>" + s.out_time + "</td>" +
+            "<td>" + hours + "</td>" +
+            "<td>" + pill + "</td>";
+          tbody.appendChild(tr);
+        });
+      })
+      .catch(function (err) { alert("Query failed: " + err); });
+  });
+
+  var refreshBtn = document.getElementById("refreshBtn");
+  refreshBtn.addEventListener("click", function () {
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = "Refreshing…";
+    fetch(API_BASE + "/api/refresh", { method: "POST", credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        document.getElementById("lastPoll").textContent = data.last_poll_at || "never";
+        document.getElementById("footerLastPoll").textContent = data.last_poll_at || "never";
+        document.getElementById("lastPunch").textContent = data.last_punch_at || "none yet";
+        var cs = document.getElementById("connStatus");
+        if (data.last_poll_ok) {
+          cs.className = "pill pill-ok"; cs.textContent = "healthy";
+        } else {
+          cs.className = "pill pill-bad"; cs.textContent = "error";
+        }
+      })
+      .catch(function (err) { alert("Refresh failed: " + err); })
+      .finally(function () {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "Refresh now";
+      });
+  });
+})();
+</script>
+</body>
+</html>

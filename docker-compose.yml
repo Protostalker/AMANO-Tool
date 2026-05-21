@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  tg-dashboard:
+    build: .
+    container_name: tg-dashboard
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # --- Site identity ---
+      - MODE=${MODE:-SECONDARY}
+      - SITE_NAME=${SITE_NAME:-office-1}
+      - SITE_DISPLAY_NAME=${SITE_DISPLAY_NAME:-Office 1}
+      - API_TOKEN=${API_TOKEN}
+
+      # --- HQ-only: aggregated sites list ---
+      # Forwarded from .env. Empty unless MODE=HQ.
+      - SITES=${SITES:-}
+
+      # --- Firebird ---
+      - FB_HOST=${FB_HOST:-192.168.0.3}
+      - FB_PORT=${FB_PORT:-3051}
+      - FB_DATABASE=${FB_DATABASE:-C:\TimeGuardian\db\TG.FDB}
+      - FB_USER=${FB_USER:-SYSDBA}
+      - FB_PASSWORD=${FB_PASSWORD:-masterkey}
+
+      # --- Local auth ---
+      - DASH_USER=${DASH_USER:-admin}
+      - DASH_PASSWORD=${DASH_PASSWORD:-changeme}
+      - SECRET_KEY=${SECRET_KEY:-CHANGE-ME-TO-A-LONG-RANDOM-STRING}
+
+      # --- Misc ---
+      - POLL_INTERVAL=${POLL_INTERVAL:-60}
+      - TZ=${TZ:-America/Los_Angeles}
+      - REMOTE_TIMEOUT=${REMOTE_TIMEOUT:-10}
+
+    restart: unless-stopped
+
+    volumes:
+      - ./data:/app/data

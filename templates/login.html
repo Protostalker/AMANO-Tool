@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TimeGuardian Dashboard — Sign in</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <header>
+      <h1>TimeGuardian</h1>
+      <p class="subtitle">Punch-clock dashboard</p>
+    </header>
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/login" autocomplete="on">
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" required autofocus
+             autocomplete="username">
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required
+             autocomplete="current-password">
+
+      <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+
+    <footer>
+      <small>Read-only view of TG.FDB. Punches are recorded by the MTX-30F clock.</small>
+    </footer>
+  </main>
+</body>
+</html>

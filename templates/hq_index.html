@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TimeGuardian — HQ</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-page">
+
+<header class="topbar">
+  <div class="topbar-left">
+    <h1>TimeGuardian HQ</h1>
+    <span class="conn-info">{{ sites|length }} site{{ '' if sites|length == 1 else 's' }}</span>
+  </div>
+  <div class="topbar-right">
+    <span class="user-chip">Signed in as <b>{{ user }}</b></span>
+    <form method="post" action="/logout" class="inline">
+      <button type="submit" class="btn btn-ghost">Sign out</button>
+    </form>
+  </div>
+</header>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Sites</h2>
+    <p class="panel-hint">Click a site to view its punches, currently-clocked-in employees, and exports.</p>
+  </div>
+
+  {% if not sites %}
+  <p class="empty">
+    No sites configured. Set the <code>SITES</code> env var on this install
+    (HQ mode) to a JSON array of <code>{name, display_name, base_url, api_token}</code>.
+  </p>
+  {% else %}
+  <div class="site-grid">
+    {% for s in sites %}
+    <a class="site-card {% if s.error %}site-card-bad{% elif s.ok %}site-card-ok{% else %}site-card-warn{% endif %}"
+       href="/site/{{ s.name }}">
+      <div class="site-card-header">
+        <span class="site-card-title">{{ s.display_name }}</span>
+        {% if s.is_local %}
+        <span class="pill pill-ok">this install</span>
+        {% endif %}
+      </div>
+      <div class="site-card-meta">
+        <code>{{ s.base_url }}</code>
+      </div>
+      {% if s.error %}
+      <div class="site-card-status">
+        <span class="pill pill-bad">unreachable</span>
+        <small><code>{{ s.error }}</code></small>
+      </div>
+      {% else %}
+      <div class="site-card-status">
+        <div class="site-stat">
+          <span class="status-label">Currently in</span>
+          <span class="site-stat-val">{{ s.currently_in_count }}</span>
+        </div>
+        <div class="site-stat">
+          <span class="status-label">Today's shifts</span>
+          <span class="site-stat-val">{{ s.todays_shifts_count }}</span>
+        </div>
+        <div class="site-stat">
+          <span class="status-label">Last punch</span>
+          <span class="site-stat-val small">{{ s.last_punch_at or 'none' }}</span>
+        </div>
+      </div>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<footer class="page-footer">
+  <small>HQ install: <b>{{ site_display }}</b> ({{ site_name }})</small>
+</footer>
+</body>
+</html>
